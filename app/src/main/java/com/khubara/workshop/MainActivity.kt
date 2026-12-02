@@ -2459,7 +2459,40 @@ class MainActivity : Activity() {
             navigateTo(Screen.PHOTO_GALLERY)
         }
     }
+private fun odometerUnitSettingsCard() {
+    val labels = listOf("كيلومتر (كم)", "ميل (mi)")
+    val unitValues = listOf("km", "mi")
+    val savedUnit = settingsPreferences.getString("odometer_unit", "km") ?: "km"
+    val selectedLabel = if (savedUnit == "mi") labels[1] else labels[0]
 
+    val card = createCard("وحدة قراءة العداد", teal)
+
+    addText(
+        "اختر الوحدة التي تستخدمها الورشة عند إدخال قراءات عداد السيارات وأوامر الشغل.",
+        13.5f,
+        textMuted,
+        false,
+        card
+    )
+
+    val unitSpinner = spinnerField(labels, selectedLabel)
+    card.addView(
+        unitSpinner,
+        matchWidth().apply { setMargins(0, dp(4), 0, dp(6)) }
+    )
+
+    addPrimaryButton("حفظ وحدة العداد", card, teal) {
+        val unit = unitValues.getOrNull(unitSpinner.selectedItemPosition)
+        if (unit == null) {
+            toast("اختر وحدة صحيحة للعداد")
+        } else {
+            settingsPreferences.edit()
+                .putString("odometer_unit", unit)
+                .apply()
+            toast("تم حفظ وحدة العداد")
+        }
+    }
+}
     private fun photoGalleryScreen() {
         page("معرض الصور", "صور السيارات وأوامر الإصلاح", showBack = true)
         val vehiclePhotos = if (db.hasPermission("vehicles", "view")) db.getAllVehiclePhotos() else emptyList()
