@@ -1882,114 +1882,153 @@ class MainActivity : Activity() {
     }
 
     private fun createInvoicePdf(wo: WorkOrderRecord): File {
-        val pdfDir = File(cacheDir, "pdf").apply { mkdirs() }
-        val pdfFile = File(pdfDir, "invoice_${wo.id}.pdf")
-        val document = PdfDocument()
-        try {
-            val pageWidth = 595
-            val pageHeight = 842
-            var pageNumber = 1
-            var page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
-            var canvas = page.canvas
-            var y = 42f
+    val pdfDir = File(cacheDir, "pdf").apply { mkdirs() }
+    val pdfFile = File(pdfDir, "invoice_${wo.id}.pdf")
+    val document = PdfDocument()
 
-            fun finishPage() {
-                document.finishPage(page)
-            }
+    try {
+        val pageWidth = 595
+        val pageHeight = 842
+        var pageNumber = 1
+        var y = 42f
 
-            fun ensureSpace(height: Float) {
-                if (y + height <= pageHeight - 48f) return
-                finishPage()
-                pageNumber++
-                page = document.startPage(PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create())
-                canvas = page.canvas
-                y = 42f
-            }
+        var page = document.startPage(
+            PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
+        )
+        var canvas = page.canvas
 
-            fun drawTextBlock(text: String, paint: android.text.TextPaint, alignRight: Boolean = true) {
-                val layoutWidth = pageWidth - 72
-                val alignment = if (alignRight) Layout.Alignment.ALIGN_OPPOSITE else Layout.Alignment.ALIGN_NORMAL
-                val layout = StaticLayout.Builder.obtain(text, 0, text.length, paint, layoutWidth)
-                    .setAlignment(alignment)
-                    .setIncludePad(false)
-                    .build()
-                ensureSpace(layout.height.toFloat() + 8f)
-                canvas.save()
-                canvas.translate(36f, y)
-                layout.draw(canvas)
-                canvas.restore()
-                y += layout.height + 8f
-            }
-
-            val titlePaint = android.text.TextPaint().apply {
-                textSize = 20f
-                isFakeBoldText = true
-                color = navyDark
-                textAlign = android.graphics.Paint.Align.CENTER
-            }
-            val headerPaint = android.text.TextPaint().apply {
-                textSize = 14f
-                isFakeBoldText = true
-                color = Color.WHITE
-                textAlign = android.graphics.Paint.Align.CENTER
-            }
-            val normalPaint = android.text.TextPaint().apply {
-                textSize = 12f
-                color = textDark
-            }
-            val totalPaint = android.text.TextPaint().apply {
-                textSize = 15f
-                isFakeBoldText = true
-                color = navyDark
-            }
-
-            canvas.drawColor(Color.rgb(248, 250, 252))
-            canvas.drawRect(0f, 0f, pageWidth.toFloat(), 72f, android.graphics.Paint().apply { color = navyDark })
-            canvas.drawText("خبراء هونداي وفورد", pageWidth / 2f, 32f, titlePaint.apply { color = Color.WHITE })
-            canvas.drawText("فاتورة أمر إصلاح احترافية", pageWidth / 2f, 57f, headerPaint)
-            y = 92f
-
-            drawTextBlock("فاتورة رقم: #${wo.id}", totalPaint)
-            drawTextBlock("التاريخ: ${wo.createdAt}", normalPaint)
-            drawTextBlock("العميل: ${wo.customerName}  |  الهاتف: ${wo.customerPhone}", normalPaint)
-            drawTextBlock("السيارة: ${wo.vehicleName}  |  اللوحة: ${wo.vehiclePlate}", normalPaint)
-            y += 8f
-
-            val detailLines = listOf(
-                "بيانات العمل",
-                "الشكوى: ${wo.complaint.ifBlank { "-" }}",
-                "التشخيص: ${wo.diagnosis.ifBlank { "-" }}",
-                "الإصلاح والتقرير: ${wo.repairNotes.ifBlank { "-" }}",
-                "الفني: ${wo.technicianName.ifBlank { "-" }}  |  التسليم المتوقع: ${wo.expectedDelivery.ifBlank { "-" }}",
-                "تفاصيل التكلفة",
-                "أجور العمل: ${formatMoney(wo.laborCost)}",
-                "تكلفة القطع: ${formatMoney(wo.partsCost)}",
-                "الخصم: ${formatMoney(wo.discount)}",
-                "الإجمالي: ${formatMoney(wo.totalCost)}",
-                "المدفوع: ${formatMoney(wo.paidAmount)}",
-                "المتبقي: ${formatMoney(wo.remainingAmount)}"
+        fun ensureSpace(height: Float) {
+            if (y + height <= pageHeight - 48f) return
+            document.finishPage(page)
+            pageNumber++
+            page = document.startPage(
+                PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
             )
-            detailLines.forEachIndexed { index, line ->
-                val paint = if (index == 0 || index == 5) headerPaint else if (index == 9) totalPaint else normalPaint
-                if (paint === headerPaint) {
-                    val layoutHeight = 28f
-                    ensureSpace(layoutHeight)
-                    canvas.drawRoundRect(36f, y, 559f, y + layoutHeight, 8f, 8f, android.graphics.Paint().apply { color = teal })
-                    canvas.drawText(line, pageWidth / 2f, y + 19f, paint)
-                    y += layoutHeight + 8f
-                } else {
-                    drawTextBlock(line, paint)
-                }
-            }
-
-            drawTextBlock("شكراً لتعاملكم معنا", normalPaint, false)
-            finishPage()
-            FileOutputStream(pdfFile).use { output -> document.writeTo(output) }
-            return pdfFile
-        } finally {
-            document.close()
+            canvas = page.canvas
+            y = 42f
         }
+
+        fun drawTextBlock(text: String, paint: android.text.TextPaint) {
+            ensureSpace(paint.textSize + 16f)
+            val layout = StaticLayout.Builder.obtain(
+                text,
+                0,
+                text.length,
+                paint,
+                pageWidth - 72
+            )
+                .setAlignment(Layout.Alignment.ALIGN_OPPOSITE)
+                .setIncludePad(false)
+                .build()
+
+            ensureSpace(layout.height.toFloat() + 8f)
+            canvas.save()
+            canvas.translate(36f, y)
+            layout.draw(canvas)
+            canvas.restore()
+            y += layout.height + 8f
+        }
+
+        val titlePaint = android.text.TextPaint().apply {
+            textSize = 20f
+            isFakeBoldText = true
+            color = Color.WHITE
+            textAlign = android.graphics.Paint.Align.CENTER
+        }
+
+        val headerPaint = android.text.TextPaint().apply {
+            textSize = 14f
+            isFakeBoldText = true
+            color = Color.WHITE
+            textAlign = android.graphics.Paint.Align.CENTER
+        }
+
+        val normalPaint = android.text.TextPaint().apply {
+            textSize = 12f
+            color = textDark
+            textAlign = android.graphics.Paint.Align.RIGHT
+        }
+
+        val totalPaint = android.text.TextPaint().apply {
+            textSize = 15f
+            isFakeBoldText = true
+            color = navyDark
+            textAlign = android.graphics.Paint.Align.RIGHT
+        }
+
+        canvas.drawColor(Color.rgb(248, 250, 252))
+        canvas.drawRect(
+            0f,
+            0f,
+            pageWidth.toFloat(),
+            72f,
+            android.graphics.Paint().apply { color = navyDark }
+        )
+
+        canvas.drawText(
+            "خبراء هونداي وفورد",
+            pageWidth / 2f,
+            32f,
+            titlePaint
+        )
+        canvas.drawText(
+            "فاتورة أمر إصلاح",
+            pageWidth / 2f,
+            57f,
+            headerPaint
+        )
+
+        y = 92f
+
+        drawTextBlock("فاتورة رقم: #${wo.id}", totalPaint)
+        drawTextBlock("التاريخ: ${wo.createdAt}", normalPaint)
+        drawTextBlock(
+            "العميل: ${wo.customerName}  |  الهاتف: ${wo.customerPhone}",
+            normalPaint
+        )
+        drawTextBlock(
+            "السيارة: ${wo.vehicleName}  |  اللوحة: ${wo.vehiclePlate}",
+            normalPaint
+        )
+
+        y += 8f
+
+        drawTextBlock("بيانات العمل", totalPaint)
+        drawTextBlock("الشكوى: ${wo.complaint.ifBlank { "-" }}", normalPaint)
+        drawTextBlock("التشخيص: ${wo.diagnosis.ifBlank { "-" }}", normalPaint)
+        drawTextBlock("ملاحظات الإصلاح: ${wo.repairNotes.ifBlank { "-" }}", normalPaint)
+
+        y += 8f
+
+        drawTextBlock("تفاصيل التكلفة", totalPaint)
+        drawTextBlock("أجرة العمل: ${formatMoney(wo.laborCost)}", normalPaint)
+        drawTextBlock("قطع الغيار: ${formatMoney(wo.partsCost)}", normalPaint)
+        drawTextBlock("الخصم: ${formatMoney(wo.discount)}", normalPaint)
+        drawTextBlock("الإجمالي: ${formatMoney(wo.totalCost)}", totalPaint)
+        drawTextBlock("المدفوع: ${formatMoney(wo.paidAmount)}", normalPaint)
+        drawTextBlock("المتبقي: ${formatMoney(wo.remainingAmount)}", totalPaint)
+
+        y += 18f
+        drawTextBlock(
+            "توقيع المستلم: __________________",
+            normalPaint
+        )
+        drawTextBlock(
+            "توقيع الورشة: __________________",
+            normalPaint
+        )
+
+        document.finishPage(page)
+
+        FileOutputStream(pdfFile).use { output ->
+            document.writeTo(output)
+        }
+
+        return pdfFile
+    } finally {
+        document.close()
     }
+}
 
     private fun shareVehicleReportPdf(vehicleId: Long) {
         try {
