@@ -3306,55 +3306,62 @@ private fun odometerUnitSettingsCard() {
     // ---------------------------------------------------------
 
     private fun formDialog(
-        title: String,
-        views: List<View>,
-        focusableInputs: List<AutoCompleteTextView> = emptyList(),
-        save: (AlertDialog) -> Unit
-    ) {
-        activeFormDialog?.dismiss()
+    title: String,
+    views: List<View>,
+    focusableInputs: List<AutoCompleteTextView> = emptyList(),
+    save: (AlertDialog) -> Unit
+) {
+    activeFormDialog?.dismiss()
 
-        val box = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(10), dp(16), dp(28))
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
-        }
-
-        views.forEach { v ->
-            box.addView(v, matchWidth().apply { setMargins(0, dp(4), 0, dp(7)) })
-        }
-
-        val scroll = ScrollView(this).apply {
-            isFillViewport = true
-            isSmoothScrollingEnabled = true
-        }
-        scroll.addView(box)
-        activeFormScroll = scroll
-
-        val dialog = AlertDialog.Builder(this)
-            .setTitle(title)
-            .setView(scroll)
-            .setPositiveButton("حفظ", null)
-            .setNegativeButton("إلغاء", null)
-            .create()
-
-        activeFormDialog = dialog
-        val submitAction = { save(dialog) }
-        activeFormSubmit = submitAction
-
-        attachSmartKeyboardNavigation(focusableInputs, scroll, submitAction)
-
-        dialog.setOnDismissListener {
-            if (activeFormDialog === dialog) {
-                activeFormDialog = null
-                activeFormScroll = null
-                activeFormSubmit = null
-            }
-        }
-        dialog.setOnShowListener {
-            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener { submitAction() }
-        }
-        dialog.show()
+    val box = LinearLayout(this).apply {
+        orientation = LinearLayout.VERTICAL
+        setPadding(dp(16), dp(10), dp(16), dp(28))
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
     }
+
+    views.forEach { view ->
+        box.addView(view, matchWidth().apply {
+            setMargins(0, dp(4), 0, dp(7))
+        })
+    }
+
+    val scroll = ScrollView(this).apply {
+        isFillViewport = true
+        isSmoothScrollingEnabled = true
+    }
+    scroll.addView(box)
+    activeFormScroll = scroll
+
+    val dialog = AlertDialog.Builder(this)
+        .setTitle(title)
+        .setView(scroll)
+        .setPositiveButton("حفظ", null)
+        .setNegativeButton("إلغاء", null)
+        .setCancelable(false)
+        .create()
+
+    activeFormDialog = dialog
+    val submitAction = { save(dialog) }
+
+    activeFormSubmit = submitAction
+    attachSmartKeyboardNavigation(focusableInputs, scroll, submitAction)
+
+    dialog.setOnDismissListener {
+        if (activeFormDialog === dialog) {
+            activeFormDialog = null
+            activeFormScroll = null
+            activeFormSubmit = null
+        }
+    }
+
+    dialog.setOnShowListener {
+        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener {
+            submitAction()
+        }
+    }
+
+    dialog.show()
+}
 
     private fun customerForm() {
         if (!allowed("customers", "add")) return
