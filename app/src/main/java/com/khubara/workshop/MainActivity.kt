@@ -2914,20 +2914,63 @@ class MainActivity : Activity() {
     // ---------------------------------------------------------
 
     private fun receptionScreen() {
-        if (!allowed("vehicles", "view")) return
-        page("استقبال سيارة", "تحقق بالهاتف ورقم الهيكل أو اللوحة", showBack = true)
+    val canViewCustomers = db.hasPermission("customers", "view")
+    val canViewVehicles = db.hasPermission("vehicles", "view")
 
-        val card = createCard("بيانات الاستقبال", teal)
-        val phone = field("رقم هاتف العميل", "phone", listOf("customer_phone"))
-        val identifier = field("رقم الهيكل VIN أو رقم اللوحة", suggestionKeys = listOf("vin", "plate"))
-
-        card.addView(phone, matchWidth().apply { setMargins(0, 0, 0, dp(6)) })
-        card.addView(identifier, matchWidth().apply { setMargins(0, 0, 0, dp(6)) })
-
-        val doCheck = { receptionSearch(phone.text.toString(), identifier.text.toString()) }
-        attachSmartKeyboardNavigation(listOf(phone, identifier), contentScroll, doCheck)
-        addPrimaryButton("بحث والتحقق من البيانات", card, teal, doCheck)
+    if (!canViewCustomers || !canViewVehicles) {
+        toast("تحتاج صلاحية عرض العملاء والسيارات لاستخدام الاستقبال")
+        return
     }
+
+    page(
+        "استقبال سيارة",
+        "تحقق بالهاتف ورقم الهيكل أو اللوحة",
+        showBack = true
+    )
+
+    val card = createCard("بيانات الاستقبال", teal)
+
+    val phone = field(
+        "رقم هاتف العميل",
+        "phone",
+        listOf("customer_phone")
+    )
+
+    val identifier = field(
+        "رقم الهيكل VIN أو رقم اللوحة",
+        suggestionKeys = listOf("vin", "plate")
+    )
+
+    card.addView(
+        phone,
+        matchWidth().apply { setMargins(0, 0, 0, dp(6)) }
+    )
+
+    card.addView(
+        identifier,
+        matchWidth().apply { setMargins(0, 0, 0, dp(6)) }
+    )
+
+    val doCheck = {
+        receptionSearch(
+            phone.text.toString(),
+            identifier.text.toString()
+        )
+    }
+
+    attachSmartKeyboardNavigation(
+        listOf(phone, identifier),
+        contentScroll,
+        doCheck
+    )
+
+    addPrimaryButton(
+        "بحث والتحقق من البيانات",
+        card,
+        teal,
+        doCheck
+    )
+}
 
     private fun receptionSearch(phone: String, identifier: String) {
         val cleanPhone = WorkshopDb.normalizePhone(phone)
