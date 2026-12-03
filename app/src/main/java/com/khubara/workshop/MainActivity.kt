@@ -3350,16 +3350,20 @@ private fun odometerUnitSettingsCard() {
         layoutDirection = View.LAYOUT_DIRECTION_RTL
     }
 
-    views.forEach { view ->
-        box.addView(view, matchWidth().apply {
-            setMargins(0, dp(4), 0, dp(7))
-        })
-    }
-
     val scroll = ScrollView(this).apply {
         isFillViewport = true
         isSmoothScrollingEnabled = true
     }
+
+    views.forEach { view ->
+        box.addView(
+            view,
+            matchWidth().apply {
+                setMargins(0, dp(4), 0, dp(7))
+            }
+        )
+    }
+
     scroll.addView(box)
     activeFormScroll = scroll
 
@@ -3373,7 +3377,6 @@ private fun odometerUnitSettingsCard() {
 
     activeFormDialog = dialog
     val submitAction = { save(dialog) }
-
     activeFormSubmit = submitAction
     attachSmartKeyboardNavigation(focusableInputs, scroll, submitAction)
 
