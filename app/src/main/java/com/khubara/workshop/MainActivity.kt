@@ -174,90 +174,121 @@ class MainActivity : Activity() {
     }
 
     private fun buildBottomNavBar(): LinearLayout {
-        val bar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setBackgroundColor(Color.WHITE)
-            elevation = dp(10).toFloat()
-            setPadding(dp(6), dp(8), dp(6), dp(8))
-            layoutDirection = View.LAYOUT_DIRECTION_RTL
+    val bar = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        setBackgroundColor(Color.WHITE)
+        elevation = dp(10).toFloat()
+        setPadding(dp(6), dp(8), dp(6), dp(8))
+        layoutDirection = View.LAYOUT_DIRECTION_RTL
+    }
+
+    val items = listOf(
+        Triple(Tab.HOME, R.drawable.ic_nav_home, "الرئيسية"),
+        Triple(Tab.CUSTOMERS, R.drawable.ic_nav_person, "العملاء"),
+        Triple(Tab.VEHICLES, R.drawable.ic_nav_car, "السيارات"),
+        Triple(Tab.WORK_ORDERS, R.drawable.ic_nav_build, "أوامر"),
+        Triple(Tab.INVENTORY, R.drawable.ic_nav_inventory, "المخزون"),
+        Triple(Tab.MORE, R.drawable.ic_nav_menu, "المزيد")
+    )
+
+    items.forEach { (tab, icon, title) ->
+        val selected = currentTab == tab
+        val accent = when (tab) {
+            Tab.HOME -> teal
+            Tab.CUSTOMERS -> gold
+            Tab.VEHICLES -> Color.rgb(59, 130, 196)
+            Tab.WORK_ORDERS -> Color.rgb(217, 119, 6)
+            Tab.INVENTORY -> tealDark
+            Tab.MORE -> Color.rgb(100, 116, 139)
         }
 
-        val items = listOf(
-            Triple(Tab.HOME, R.drawable.ic_nav_home, "الرئيسية"),
-            Triple(Tab.CUSTOMERS, R.drawable.ic_nav_person, "العملاء"),
-            Triple(Tab.VEHICLES, R.drawable.ic_nav_car, "السيارات"),
-            Triple(Tab.WORK_ORDERS, R.drawable.ic_nav_build, "أوامر"),
-            Triple(Tab.INVENTORY, R.drawable.ic_nav_inventory, "المخزون"),
-            Triple(Tab.MORE, R.drawable.ic_nav_menu, "المزيد")
-        )
+        val tabBox = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            minimumHeight = dp(54)
+            setPadding(dp(2), dp(6), dp(2), dp(6))
 
-        items.forEach { (tab, icon, title) ->
-            val isSelected = currentTab == tab
-            val tabAccent = when (tab) {
-                Tab.HOME -> teal
-                Tab.CUSTOMERS -> gold
-                Tab.VEHICLES -> Color.rgb(59, 130, 196)
-                Tab.WORK_ORDERS -> Color.rgb(217, 119, 6)
-                Tab.INVENTORY -> tealDark
-                Tab.MORE -> Color.rgb(100, 116, 139)
-            }
-            val tabBox = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                gravity = Gravity.CENTER
-                minimumHeight = dp(54)
-                setPadding(dp(2), dp(6), dp(2), dp(6))
-                val shape = GradientDrawable().apply {
-                    setColor(if (isSelected) Color.rgb(224, 247, 246) else Color.TRANSPARENT)
-                    cornerRadius = dp(16).toFloat()
-                    if (isSelected) setStroke(dp(1), Color.rgb(190, 235, 231))
-                }
-                background = RippleDrawable(
-                    ColorStateList.valueOf(Color.argb(32, 14, 165, 164)),
-                    shape,
-                    null
+            val shape = GradientDrawable().apply {
+                setColor(
+                    if (selected) Color.rgb(224, 247, 246)
+                    else Color.TRANSPARENT
                 )
-                setOnClickListener {
-                    if (loggedUser == null) {
-                        toast("يرجى تسجيل الدخول أولاً")
-                        return@setOnClickListener
-                    }
-                    currentTab = tab
-                    val targetScreen = when (tab) {
-                        Tab.HOME -> Screen.TAB_HOME
-                        Tab.CUSTOMERS -> Screen.TAB_CUSTOMERS
-                        Tab.VEHICLES -> Screen.TAB_VEHICLES
-                        Tab.WORK_ORDERS -> Screen.TAB_WORK_ORDERS
-                        Tab.INVENTORY -> Screen.TAB_INVENTORY
-                        Tab.MORE -> Screen.TAB_MORE
-                    }
-                    navigateTo(targetScreen, clearStack = true)
+                cornerRadius = dp(16).toFloat()
+                if (selected) {
+                    setStroke(dp(1), Color.rgb(190, 235, 231))
                 }
             }
 
-            val iconView = ImageView(this).apply {
-                setImageResource(icon)
-                setColorFilter(if (isSelected) tealDark else tabAccent)
-                contentDescription = title
-            }
-            val labelTv = TextView(this).apply {
-                text = title
-                textSize = 11f
-                gravity = Gravity.CENTER
-                typeface = if (isSelected) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
-                setTextColor(if (isSelected) tealDark else textMuted)
-            }
-            tabBox.addView(iconView, LinearLayout.LayoutParams(dp(22), dp(22)))
-            tabBox.addView(labelTv, matchWidth())
+            background = RippleDrawable(
+                ColorStateList.valueOf(Color.argb(32, 14, 165, 164)),
+                shape,
+                null
+            )
 
-            bar.addView(
-                tabBox,
-                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply {
-                    setMargins(dp(2), 0, dp(2), 0)
+            setOnClickListener {
+                if (loggedUser == null) {
+                    toast("يرجى تسجيل الدخول أولاً")
+                    return@setOnClickListener
                 }
+
+                currentTab = tab
+                val target = when (tab) {
+                    Tab.HOME -> Screen.TAB_HOME
+                    Tab.CUSTOMERS -> Screen.TAB_CUSTOMERS
+                    Tab.VEHICLES -> Screen.TAB_VEHICLES
+                    Tab.WORK_ORDERS -> Screen.TAB_WORK_ORDERS
+                    Tab.INVENTORY -> Screen.TAB_INVENTORY
+                    Tab.MORE -> Screen.TAB_MORE
+                }
+                navigateTo(target, clearStack = true)
+            }
+        }
+
+        val iconView = ImageView(this).apply {
+            setImageResource(icon)
+            clearColorFilter()
+
+            val iconPaint = android.graphics.PorterDuff.Mode.SRC_IN
+            setColorFilter(
+                if (selected) tealDark else accent,
+                iconPaint
+            )
+
+            contentDescription = title
+        }
+
+        val labelView = TextView(this).apply {
+            text = title
+            textSize = 11f
+            gravity = Gravity.CENTER
+            typeface =
+                if (selected) Typeface.DEFAULT_BOLD
+                else Typeface.DEFAULT
+            setTextColor(
+                if (selected) tealDark else textMuted
             )
         }
-        return bar
+
+        tabBox.addView(
+            iconView,
+            LinearLayout.LayoutParams(dp(22), dp(22))
+        )
+        tabBox.addView(labelView, matchWidth())
+
+        bar.addView(
+            tabBox,
+            LinearLayout.LayoutParams(
+                0,
+                ViewGroup.LayoutParams.WRAP_CONTENT,
+                1f
+            ).apply {
+                setMargins(dp(2), 0, dp(2), 0)
+            }
+        )
     }
+
+    return bar
+}
 
     private fun refreshBottomBarSelection() {
         val index = bottomBar.indexOfChild(bottomBar.findViewWithTag<View>("__dummy__"))
