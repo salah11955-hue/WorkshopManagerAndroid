@@ -1912,7 +1912,8 @@ class MainActivity : Activity() {
         startActivity(Intent.createChooser(intent, chooserTitle))
     }
 
-    private fun createInvoicePdf(wo: WorkOrderRecord): File {
+    
+private fun createInvoicePdf(wo: WorkOrderRecord): File {
     val pdfDir = File(cacheDir, "pdf").apply { mkdirs() }
     val pdfFile = File(pdfDir, "invoice_${wo.id}.pdf")
     val document = PdfDocument()
@@ -1920,6 +1921,7 @@ class MainActivity : Activity() {
     try {
         val pageWidth = 595
         val pageHeight = 842
+        val margin = 36
         var pageNumber = 1
         var y = 42f
 
@@ -1928,16 +1930,337 @@ class MainActivity : Activity() {
         )
         var canvas = page.canvas
 
-        fun ensureSpace(height: Float) {
-            if (y + height <= pageHeight - 48f) return
-            document.finishPage(page)
-            pageNumber++
-            page = document.startPage(
-                PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
-            )
-            canvas = page.canvas
-            y = 42f
+        // خلفية الصفحة والعلامة المائية
+        fun drawPageBackground() {
+            canvas.drawColor(Color.rgb(248, 250, 252))
+
+            try {
+                val watermark = packageManager
+                    .getApplicationIcon(packageName)
+                    .mutate()
+
+                watermark.setAlpha(22)
+
+                val logoSize = 250
+                val left = (pageWidth - logoSize) / 2
+                val top = (pageHeight - logoSize) / 2
+
+                watermark.setBounds(
+                    left,
+                    top,
+                    left + logoSize,
+                    top + logoSize
+                )
+
+                canvas.save()
+                watermark.draw(canvas)
+                canvas.restore()
+            } catch (_: Exception) {
+                // استمرار إنشاء الفاتورة حتى لو تعذر تحميل الأيقونة
+            }
         }
+
+        // ألوان الخطوط
+        val titlePaint = android.text.TextPaint().apply {
+            textSize = 21f
+            isFakeBoldText = true
+            color = Color.WHITE
+            textAlign = android.graphics.Paint.Align.CENTER
+            isAntiAlias = true
+        }
+
+        val headerPaint = android.text.TextPaint().apply {
+            textSize = 14f
+            isFakeBoldText = true
+            color = Color.WHITE
+            textAlign = android.graphics.Paint.Align.CENTER
+            isAntiAlias = true
+        }
+
+        val normalPaint = android.text.TextPaint().apply {
+            textSize = 12f
+            color = textDark
+            textAlign = android.graphics.Paint.Align.RIGHT
+            isAntiAlias = true
+        }
+
+        val sectionPaint = android.text.TextPaint().apply {
+            textSize = 15f
+            isFakeBoldText = true
+            color = navyDark
+            textAlign = android.graphics.Paint.Align.RIGHT
+            isAntiAlias = true
+        }
+
+        val totalPaint = android.text.TextPaint().apply {
+            textSize = 15f
+            isFakeBoldText = true
+            color = navyDark
+            textAlign = android.graphics.Paint.Align.RIGHT
+            isAntiAlias = true
+        }
+
+        // رسم رأس الصفحة
+        fun drawPageHeader() {
+            canvas.drawRect(
+                0f,
+                0f,
+                pageWidth.toFloat(),
+                76f,
+                android.graphics.Paint().apply {
+                    color = navyDark
+                }
+            )
+
+            canvas.drawText(
+                "خبراء هونداي وفورد",
+                pageWidth / 2f,
+                32f,
+                titlePaint
+            )
+
+            canvas.drawText(
+                "فاتورة أمر إصلاح",
+                pageWidth / 2f,
+                58f,
+                headerPaint
+            )
+        }
+
+        // تذييل الصفحات
+        fun finishCurrentPage() {
+            val footerPaint = android.text.TextPaint().apply {
+                textSize = 10f
+                color = Color.rgb(110, 120, 130)
+                textAlign = android.graphics.Paint.Align.CENTER
+                isAntiAlias = true
+            }
+
+            val linePaint = android.graphics.Paint().apply {
+                color = Color.rgb(215, 222, 230)
+                strokeWidth = 1f
+            }
+
+            canvas.drawLine(
+                36f,
+                805f,
+                559f,
+                805f,
+                linePaint
+            )
+
+            canvas.drawText(
+                "خبراء هونداي وفورد  |  صفحة $pageNumber",
+                pageWidth / 2f,
+                823f,
+                footerPaint
+            )
+
+            document.finishPage(page)
+        }
+
+        // إنشاء صفحة جديدة عند امتلاء الصفحة الحالية
+        fun startNextPage() {
+            finishCurrentPage()
+
+            pageNumber++
+
+            page = document.startPage(
+                PdfDocument.PageInfo.Builder(
+                    pageWidth,
+                    pageHeight,
+                    pageNumber
+                ).create()
+            )
+
+            canvas = page.canvas
+
+            drawPageBackground()
+            drawPageHeader()
+
+            y = 105f
+        }
+
+        // التأكد من وجود مساحة كافية
+        fun ensureSpace(height: Float) {
+            if (y + height <= 785f) return
+            startNextPage()
+        }
+
+        // رسم النصوص العربية باتجاه صحيح ومحاذاة يمينية
+        fun drawTextBlock(
+            text: String,
+            paint: android.text.TextPaint
+        ) {
+            val layout = StaticLayout.Builder.obtain(
+                text,
+                0,
+                text.length,
+                paint,
+                pageWidth - 72
+            )
+                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
+                .setTextDirection(
+                    android.text.TextDirectionHeuristics.RTL
+                )
+                .setIncludePad(false)
+                .build()
+
+            ensureSpace(layout.height.toFloat() + 12f)
+
+            canvas.save()
+
+            canvas.translate(
+                margin.toFloat(),
+                y
+            )
+
+            layout.draw(canvas)
+
+            canvas.restore()
+
+            y += layout.height + 10f
+        }
+
+        // بدء الصفحة الأولى
+        drawPageBackground()
+        drawPageHeader()
+
+        y = 105f
+
+        // بيانات الفاتورة
+        drawTextBlock(
+            "فاتورة رقم: #${wo.id}",
+            totalPaint
+        )
+
+        drawTextBlock(
+            "التاريخ: ${wo.createdAt}",
+            normalPaint
+        )
+
+        y += 5f
+
+        drawTextBlock(
+            "بيانات العميل",
+            sectionPaint
+        )
+
+        drawTextBlock(
+            "اسم العميل: ${wo.customerName}",
+            normalPaint
+        )
+
+        drawTextBlock(
+            "رقم الهاتف: ${wo.customerPhone}",
+            normalPaint
+        )
+
+        y += 5f
+
+        drawTextBlock(
+            "بيانات السيارة",
+            sectionPaint
+        )
+
+        drawTextBlock(
+            "السيارة: ${wo.vehicleName}",
+            normalPaint
+        )
+
+        drawTextBlock(
+            "رقم اللوحة: ${wo.vehiclePlate}",
+            normalPaint
+        )
+
+        y += 5f
+
+        // تفاصيل الإصلاح
+        drawTextBlock(
+            "بيانات العمل والإصلاح",
+            sectionPaint
+        )
+
+        drawTextBlock(
+            "الشكوى: ${wo.complaint.ifBlank { "-" }}",
+            normalPaint
+        )
+
+        drawTextBlock(
+            "التشخيص: ${wo.diagnosis.ifBlank { "-" }}",
+            normalPaint
+        )
+
+        drawTextBlock(
+            "ملاحظات الإصلاح: ${wo.repairNotes.ifBlank { "-" }}",
+            normalPaint
+        )
+
+        y += 8f
+
+        // تفاصيل الحساب
+        drawTextBlock(
+            "تفاصيل التكلفة والحساب",
+            sectionPaint
+        )
+
+        drawTextBlock(
+            "أجرة العمل: ${formatMoney(wo.laborCost)}",
+            normalPaint
+        )
+
+        drawTextBlock(
+            "قطع الغيار: ${formatMoney(wo.partsCost)}",
+            normalPaint
+        )
+
+        drawTextBlock(
+            "الخصم: ${formatMoney(wo.discount)}",
+            normalPaint
+        )
+
+        drawTextBlock(
+            "الإجمالي: ${formatMoney(wo.totalCost)}",
+            totalPaint
+        )
+
+        drawTextBlock(
+            "المبلغ المدفوع: ${formatMoney(wo.paidAmount)}",
+            normalPaint
+        )
+
+        drawTextBlock(
+            "المبلغ المتبقي: ${formatMoney(wo.remainingAmount)}",
+            totalPaint
+        )
+
+        y += 22f
+
+        // التوقيعات
+        drawTextBlock(
+            "توقيع المستلم: __________________________",
+            normalPaint
+        )
+
+        drawTextBlock(
+            "توقيع الورشة: __________________________",
+            normalPaint
+        )
+
+        // إنهاء آخر صفحة
+        finishCurrentPage()
+
+        // حفظ ملف PDF
+        FileOutputStream(pdfFile).use { output ->
+            document.writeTo(output)
+        }
+
+        return pdfFile
+
+    } finally {
+        document.close()
+    }
+}
 
         fun drawTextBlock(text: String, paint: android.text.TextPaint) {
             ensureSpace(paint.textSize + 16f)
