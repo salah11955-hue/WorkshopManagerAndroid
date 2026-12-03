@@ -1913,6 +1913,8 @@ class MainActivity : Activity() {
     }
 
     
+
+
 private fun createInvoicePdf(wo: WorkOrderRecord): File {
     val pdfDir = File(cacheDir, "pdf").apply { mkdirs() }
     val pdfFile = File(pdfDir, "invoice_${wo.id}.pdf")
@@ -1921,130 +1923,105 @@ private fun createInvoicePdf(wo: WorkOrderRecord): File {
     try {
         val pageWidth = 595
         val pageHeight = 842
-        val margin = 36
-        var pageNumber = 1
-        var y = 42f
+        val margin = 40
+        val contentWidth = pageWidth - (margin * 2)
+        val footerLimit = 780f
 
+        var pageNumber = 1
         var page = document.startPage(
-            PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
+            PdfDocument.PageInfo.Builder(
+                pageWidth,
+                pageHeight,
+                pageNumber
+            ).create()
         )
         var canvas = page.canvas
+        var y = 0f
 
-        // خلفية الصفحة والعلامة المائية
-        fun drawPageBackground() {
-            canvas.drawColor(Color.rgb(248, 250, 252))
-
-            try {
-                val watermark = packageManager
-                    .getApplicationIcon(packageName)
-                    .mutate()
-
-                watermark.setAlpha(22)
-
-                val logoSize = 250
-                val left = (pageWidth - logoSize) / 2
-                val top = (pageHeight - logoSize) / 2
-
-                watermark.setBounds(
-                    left,
-                    top,
-                    left + logoSize,
-                    top + logoSize
-                )
-
-                canvas.save()
-                watermark.draw(canvas)
-                canvas.restore()
-            } catch (_: Exception) {
-                // استمرار إنشاء الفاتورة حتى لو تعذر تحميل الأيقونة
-            }
+        val backgroundPaint = android.graphics.Paint().apply {
+            color = Color.rgb(255, 255, 255)
         }
 
-        // ألوان الخطوط
-        val titlePaint = android.text.TextPaint().apply {
+        val headerPaint = android.graphics.Paint().apply {
+            color = navyDark
+        }
+
+        val titlePaint = android.graphics.Paint().apply {
+            color = Color.WHITE
             textSize = 21f
             isFakeBoldText = true
-            color = Color.WHITE
             textAlign = android.graphics.Paint.Align.CENTER
             isAntiAlias = true
         }
 
-        val headerPaint = android.text.TextPaint().apply {
-            textSize = 14f
-            isFakeBoldText = true
-            color = Color.WHITE
+        val subtitlePaint = android.graphics.Paint().apply {
+            color = Color.rgb(235, 215, 170)
+            textSize = 13f
             textAlign = android.graphics.Paint.Align.CENTER
             isAntiAlias = true
         }
 
-        val normalPaint = android.text.TextPaint().apply {
-            textSize = 12f
+        val bodyPaint = android.text.TextPaint().apply {
             color = textDark
-            textAlign = android.graphics.Paint.Align.RIGHT
+            textSize = 12f
             isAntiAlias = true
         }
 
         val sectionPaint = android.text.TextPaint().apply {
+            color = navyDark
             textSize = 15f
             isFakeBoldText = true
-            color = navyDark
-            textAlign = android.graphics.Paint.Align.RIGHT
             isAntiAlias = true
         }
 
         val totalPaint = android.text.TextPaint().apply {
-            textSize = 15f
-            isFakeBoldText = true
             color = navyDark
-            textAlign = android.graphics.Paint.Align.RIGHT
+            textSize = 14f
+            isFakeBoldText = true
             isAntiAlias = true
         }
 
-        // رسم رأس الصفحة
         fun drawPageHeader() {
             canvas.drawRect(
                 0f,
                 0f,
                 pageWidth.toFloat(),
-                76f,
-                android.graphics.Paint().apply {
-                    color = navyDark
-                }
+                82f,
+                headerPaint
             )
 
             canvas.drawText(
                 "خبراء هونداي وفورد",
                 pageWidth / 2f,
-                32f,
+                34f,
                 titlePaint
             )
 
             canvas.drawText(
                 "فاتورة أمر إصلاح",
                 pageWidth / 2f,
-                58f,
-                headerPaint
+                61f,
+                subtitlePaint
             )
         }
 
-        // تذييل الصفحات
         fun finishCurrentPage() {
-            val footerPaint = android.text.TextPaint().apply {
-                textSize = 10f
-                color = Color.rgb(110, 120, 130)
-                textAlign = android.graphics.Paint.Align.CENTER
-                isAntiAlias = true
-            }
-
             val linePaint = android.graphics.Paint().apply {
                 color = Color.rgb(215, 222, 230)
                 strokeWidth = 1f
             }
 
+            val footerPaint = android.graphics.Paint().apply {
+                color = Color.rgb(110, 120, 130)
+                textSize = 10f
+                textAlign = android.graphics.Paint.Align.CENTER
+                isAntiAlias = true
+            }
+
             canvas.drawLine(
-                36f,
+                margin.toFloat(),
                 805f,
-                559f,
+                (pageWidth - margin).toFloat(),
                 805f,
                 linePaint
             )
@@ -2052,14 +2029,13 @@ private fun createInvoicePdf(wo: WorkOrderRecord): File {
             canvas.drawText(
                 "خبراء هونداي وفورد  |  صفحة $pageNumber",
                 pageWidth / 2f,
-                823f,
+                824f,
                 footerPaint
             )
 
             document.finishPage(page)
         }
 
-        // إنشاء صفحة جديدة عند امتلاء الصفحة الحالية
         fun startNextPage() {
             finishCurrentPage()
 
@@ -2075,29 +2051,31 @@ private fun createInvoicePdf(wo: WorkOrderRecord): File {
 
             canvas = page.canvas
 
-            drawPageBackground()
-            drawPageHeader()
+            canvas.drawRect(
+                0f,
+                0f,
+                pageWidth.toFloat(),
+                pageHeight.toFloat(),
+                backgroundPaint
+            )
 
+            drawPageHeader()
             y = 105f
         }
 
-        // التأكد من وجود مساحة كافية
-        fun ensureSpace(height: Float) {
-            if (y + height <= 785f) return
-            startNextPage()
-        }
-
-        // رسم النصوص العربية باتجاه صحيح ومحاذاة يمينية
         fun drawTextBlock(
             text: String,
-            paint: android.text.TextPaint
+            paint: android.text.TextPaint = bodyPaint,
+            extraSpace: Float = 8f
         ) {
+            if (text.isBlank()) return
+
             val layout = StaticLayout.Builder.obtain(
                 text,
                 0,
                 text.length,
                 paint,
-                pageWidth - 72
+                contentWidth
             )
                 .setAlignment(Layout.Alignment.ALIGN_NORMAL)
                 .setTextDirection(
@@ -2106,117 +2084,133 @@ private fun createInvoicePdf(wo: WorkOrderRecord): File {
                 .setIncludePad(false)
                 .build()
 
-            ensureSpace(layout.height.toFloat() + 12f)
+            var firstLine = 0
 
-            canvas.save()
+            while (firstLine < layout.lineCount) {
 
-            canvas.translate(
-                margin.toFloat(),
-                y
-            )
+                if (y + 20f > footerLimit) {
+                    startNextPage()
+                }
 
-            layout.draw(canvas)
+                val availableHeight = footerLimit - y
+                val top = layout.getLineTop(firstLine)
 
-            canvas.restore()
+                var lastLine = firstLine
 
-            y += layout.height + 10f
+                while (
+                    lastLine + 1 < layout.lineCount &&
+                    layout.getLineBottom(lastLine + 1) - top <= availableHeight
+                ) {
+                    lastLine++
+                }
+
+                val bottom = layout.getLineBottom(lastLine)
+
+                canvas.save()
+
+                canvas.clipRect(
+                    margin.toFloat(),
+                    y,
+                    (margin + contentWidth).toFloat(),
+                    footerLimit
+                )
+
+                canvas.translate(
+                    margin.toFloat(),
+                    y - top
+                )
+
+                canvas.clipRect(
+                    0f,
+                    top.toFloat(),
+                    contentWidth.toFloat(),
+                    bottom.toFloat()
+                )
+
+                layout.draw(canvas)
+
+                canvas.restore()
+
+                y += (bottom - top) + extraSpace
+
+                firstLine = lastLine + 1
+
+                if (firstLine < layout.lineCount) {
+                    startNextPage()
+                }
+            }
         }
 
-        // بدء الصفحة الأولى
-        drawPageBackground()
-        drawPageHeader()
+        fun drawSection(title: String) {
+            y += 5f
+            drawTextBlock(
+                title,
+                sectionPaint,
+                9f
+            )
+        }
 
+        // الصفحة الأولى
+        canvas.drawRect(
+            0f,
+            0f,
+            pageWidth.toFloat(),
+            pageHeight.toFloat(),
+            backgroundPaint
+        )
+
+        drawPageHeader()
         y = 105f
 
         // بيانات الفاتورة
         drawTextBlock(
             "فاتورة رقم: #${wo.id}",
-            totalPaint
+            totalPaint,
+            10f
         )
 
         drawTextBlock(
-            "التاريخ: ${wo.createdAt}",
-            normalPaint
+            "تاريخ الفاتورة: ${wo.createdAt}",
+            bodyPaint,
+            5f
         )
 
-        y += 5f
+        drawSection("بيانات العميل")
+
+        drawTextBlock("اسم العميل: ${wo.customerName}")
+        drawTextBlock("رقم الهاتف: ${wo.customerPhone}")
+
+        drawSection("بيانات السيارة")
+
+        drawTextBlock("السيارة: ${wo.vehicleName}")
+        drawTextBlock("رقم اللوحة: ${wo.vehiclePlate}")
+
+        drawSection("بيانات العمل والإصلاح")
 
         drawTextBlock(
-            "بيانات العميل",
-            sectionPaint
-        )
-
-        drawTextBlock(
-            "اسم العميل: ${wo.customerName}",
-            normalPaint
-        )
-
-        drawTextBlock(
-            "رقم الهاتف: ${wo.customerPhone}",
-            normalPaint
-        )
-
-        y += 5f
-
-        drawTextBlock(
-            "بيانات السيارة",
-            sectionPaint
+            "الشكوى: ${wo.complaint.ifBlank { "-" }}"
         )
 
         drawTextBlock(
-            "السيارة: ${wo.vehicleName}",
-            normalPaint
+            "التشخيص: ${wo.diagnosis.ifBlank { "-" }}"
         )
 
         drawTextBlock(
-            "رقم اللوحة: ${wo.vehiclePlate}",
-            normalPaint
+            "ملاحظات الإصلاح: ${wo.repairNotes.ifBlank { "-" }}"
         )
 
-        y += 5f
+        drawSection("تفاصيل التكلفة والحساب")
 
-        // تفاصيل الإصلاح
         drawTextBlock(
-            "بيانات العمل والإصلاح",
-            sectionPaint
+            "أجرة العمل: ${formatMoney(wo.laborCost)}"
         )
 
         drawTextBlock(
-            "الشكوى: ${wo.complaint.ifBlank { "-" }}",
-            normalPaint
+            "قطع الغيار: ${formatMoney(wo.partsCost)}"
         )
 
         drawTextBlock(
-            "التشخيص: ${wo.diagnosis.ifBlank { "-" }}",
-            normalPaint
-        )
-
-        drawTextBlock(
-            "ملاحظات الإصلاح: ${wo.repairNotes.ifBlank { "-" }}",
-            normalPaint
-        )
-
-        y += 8f
-
-        // تفاصيل الحساب
-        drawTextBlock(
-            "تفاصيل التكلفة والحساب",
-            sectionPaint
-        )
-
-        drawTextBlock(
-            "أجرة العمل: ${formatMoney(wo.laborCost)}",
-            normalPaint
-        )
-
-        drawTextBlock(
-            "قطع الغيار: ${formatMoney(wo.partsCost)}",
-            normalPaint
-        )
-
-        drawTextBlock(
-            "الخصم: ${formatMoney(wo.discount)}",
-            normalPaint
+            "الخصم: ${formatMoney(wo.discount)}"
         )
 
         drawTextBlock(
@@ -2225,8 +2219,7 @@ private fun createInvoicePdf(wo: WorkOrderRecord): File {
         )
 
         drawTextBlock(
-            "المبلغ المدفوع: ${formatMoney(wo.paidAmount)}",
-            normalPaint
+            "المبلغ المدفوع: ${formatMoney(wo.paidAmount)}"
         )
 
         drawTextBlock(
@@ -2234,23 +2227,19 @@ private fun createInvoicePdf(wo: WorkOrderRecord): File {
             totalPaint
         )
 
-        y += 22f
+        y += 18f
 
-        // التوقيعات
         drawTextBlock(
-            "توقيع المستلم: __________________________",
-            normalPaint
+            "توقيع المستلم: __________________________"
         )
 
         drawTextBlock(
-            "توقيع الورشة: __________________________",
-            normalPaint
+            "توقيع الورشة: __________________________"
         )
 
-        // إنهاء آخر صفحة
+        // إنهاء الصفحة الأخيرة
         finishCurrentPage()
 
-        // حفظ ملف PDF
         FileOutputStream(pdfFile).use { output ->
             document.writeTo(output)
         }
